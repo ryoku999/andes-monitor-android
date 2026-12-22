@@ -1,0 +1,3 @@
+<resources>
+    <bool name="gateway_allow_local_http">true</bool>
+</resources>
