@@ -24,7 +24,12 @@ class AlarmSmsReceiver : BroadcastReceiver() {
         val result = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                if (capture(context, intent, captured)) SmsSync.enqueue(context)
+                val key = capture(context, intent, captured)
+                if (key != null) {
+                    SmsSync.enqueue(context)
+                    SmsSync.alerts(context)
+                    SmsAlerts.deliver(context, key)
+                }
             } catch (_: Exception) {
                 android.util.Log.w("AndesSms", "No se pudo guardar un SMS entrante.")
             } finally {
@@ -33,14 +38,14 @@ class AlarmSmsReceiver : BroadcastReceiver() {
         }
     }
 
-    private suspend fun capture(context: Context, intent: Intent, captured: Instant): Boolean {
+    private suspend fun capture(context: Context, intent: Intent, captured: Instant): String? {
         val messages = Telephony.Sms.Intents.getMessagesFromIntent(intent).filterNotNull()
-        val first = messages.firstOrNull() ?: return false
-        val sender = normalizeSender(first.originatingAddress ?: return false) ?: return false
-        if (messages.any { it.originatingAddress != first.originatingAddress }) return false
-        val parts = messages.map { it.messageBody ?: return false }
+        val first = messages.firstOrNull() ?: return null
+        val sender = normalizeSender(first.originatingAddress ?: return null) ?: return null
+        if (messages.any { it.originatingAddress != first.originatingAddress }) return null
+        val parts = messages.map { it.messageBody ?: return null }
         val raw = parts.joinToString("")
-        if (raw.isEmpty() || raw.length > 1200 || '\u0000' in raw) return false
+        if (raw.isEmpty() || raw.length > 1200 || '\u0000' in raw) return null
         val fingerprint = MessageDigest.getInstance("SHA-256").apply {
             for (message in messages) {
                 val pdu = message.pdu
@@ -49,16 +54,16 @@ class AlarmSmsReceiver : BroadcastReceiver() {
             }
         }.digest().joinToString("") { "%02x".format(it) }
 
-        val binding = GatewayRepository.get(context).binding() ?: return false
+        val binding = GatewayRepository.get(context).binding() ?: return null
         val key = binding.smsKey
         val db = SmsDatabase.get(context)
         return db.withTransaction {
             val dao = db.sms()
-            val catalog = dao.catalog(key) ?: return@withTransaction false
+            val catalog = dao.catalog(key) ?: return@withTransaction null
             val payload = JSONObject(catalog.payload)
-            val local = SmsClassifier.classify(raw, sender, captured, payload) ?: return@withTransaction false
+            val local = SmsClassifier.classify(raw, sender, captured, payload) ?: return@withTransaction null
             val millis = captured.toEpochMilli()
-            if (dao.alreadyCaptured(key, fingerprint, millis - 5 * 60_000)) return@withTransaction false
+            if (dao.alreadyCaptured(key, fingerprint, millis - 5 * 60_000)) return@withTransaction null
             val counter = dao.counter(key)?.takeIf { it.lastSequence < Int.MAX_VALUE }
                 ?: CaptureCounter(key, UUID.randomUUID().toString(), 0)
             val seq = counter.lastSequence + 1
@@ -66,7 +71,7 @@ class AlarmSmsReceiver : BroadcastReceiver() {
                 sender, raw, millis, first.timestampMillis, catalog.version, payload.getInt("parserVersion"),
                 local.eventType, local.areaKind, local.status))
             dao.saveCounter(counter.copy(lastSequence = seq))
-            true
+            key
         }
     }
 

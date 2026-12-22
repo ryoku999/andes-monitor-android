@@ -10,7 +10,7 @@ import java.util.UUID
 data class GatewayChallenge(val id: String, val nonce: String)
 data class GatewayAccessToken(val value: String, val expiresIn: Long)
 
-class GatewayHttpException(val status: Int, val code: String?) : Exception("HTTP $status")
+class GatewayHttpException(val status: Int, val code: String?, val retryAfterMillis: Long? = null) : Exception("HTTP $status")
 
 class GatewayApi(private val baseUrl: String) {
     fun enroll(code: String, publicKeySpki: String): GatewayBinding {
@@ -59,6 +59,8 @@ class GatewayApi(private val baseUrl: String) {
 
     fun uploadSms(token: String, body: JSONObject): JSONObject = request("POST", "events/batch", body, token)
 
+    fun reportHealth(token: String, body: JSONObject): JSONObject = request("POST", "health", body, token)
+
     private fun request(method: String, action: String, body: JSONObject? = null, bearer: String? = null): JSONObject {
         val connection = URI("$baseUrl/gateways/$action").toURL().openConnection() as HttpURLConnection
         try {
@@ -94,7 +96,12 @@ class GatewayApi(private val baseUrl: String) {
             }.orEmpty()
             if (status !in 200..299) {
                 val code = runCatching { JSONObject(text).optString("code") }.getOrNull()
-                throw GatewayHttpException(status, code)
+                val retry = connection.getHeaderField("Retry-After")?.let { value ->
+                    value.toLongOrNull()?.coerceIn(0, 86_400)?.times(1_000)
+                        ?: runCatching { java.time.ZonedDateTime.parse(value, java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME)
+                            .toInstant().toEpochMilli() - System.currentTimeMillis() }.getOrNull()?.coerceIn(0, 86_400_000)
+                }
+                throw GatewayHttpException(status, code, retry)
             }
             val envelope = JSONObject(text)
             if (!envelope.optBoolean("success")) throw GatewayLocalException("Respuesta inesperada de la API.")

@@ -1,0 +1,230 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 2,
+    "identityHash": "34deaad40b5e5d7a8d47085728102b0a",
+    "entities": [
+      {
+        "tableName": "SmsCatalog",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`bindingKey` TEXT NOT NULL, `version` INTEGER NOT NULL, `payload` TEXT NOT NULL, `publishedAt` INTEGER, PRIMARY KEY(`bindingKey`))",
+        "fields": [
+          {
+            "fieldPath": "bindingKey",
+            "columnName": "bindingKey",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "version",
+            "columnName": "version",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "payload",
+            "columnName": "payload",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "publishedAt",
+            "columnName": "publishedAt",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "bindingKey"
+          ]
+        }
+      },
+      {
+        "tableName": "CaptureCounter",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`bindingKey` TEXT NOT NULL, `epoch` TEXT NOT NULL, `lastSequence` INTEGER NOT NULL, PRIMARY KEY(`bindingKey`))",
+        "fields": [
+          {
+            "fieldPath": "bindingKey",
+            "columnName": "bindingKey",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "epoch",
+            "columnName": "epoch",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lastSequence",
+            "columnName": "lastSequence",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "bindingKey"
+          ]
+        }
+      },
+      {
+        "tableName": "SmsOutbox",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`clientEventId` TEXT NOT NULL, `bindingKey` TEXT NOT NULL, `fingerprint` TEXT NOT NULL, `captureEpoch` TEXT NOT NULL, `captureSeq` INTEGER NOT NULL, `sender` TEXT NOT NULL, `rawBody` TEXT NOT NULL, `capturedAt` INTEGER NOT NULL, `smsTimestamp` INTEGER NOT NULL, `configVersion` INTEGER NOT NULL, `parserVersion` INTEGER NOT NULL, `eventTypeCode` TEXT NOT NULL, `areaKind` TEXT NOT NULL, `parseStatus` TEXT NOT NULL, `status` TEXT NOT NULL, `rejectionReason` TEXT, `leaseUntil` INTEGER NOT NULL DEFAULT 0, `alertPostedAt` INTEGER, `acknowledgedAt` INTEGER, `settledAt` INTEGER, PRIMARY KEY(`clientEventId`))",
+        "fields": [
+          {
+            "fieldPath": "clientEventId",
+            "columnName": "clientEventId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "bindingKey",
+            "columnName": "bindingKey",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "fingerprint",
+            "columnName": "fingerprint",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "captureEpoch",
+            "columnName": "captureEpoch",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "captureSeq",
+            "columnName": "captureSeq",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sender",
+            "columnName": "sender",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "rawBody",
+            "columnName": "rawBody",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "capturedAt",
+            "columnName": "capturedAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "smsTimestamp",
+            "columnName": "smsTimestamp",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "configVersion",
+            "columnName": "configVersion",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "parserVersion",
+            "columnName": "parserVersion",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "eventTypeCode",
+            "columnName": "eventTypeCode",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "areaKind",
+            "columnName": "areaKind",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "parseStatus",
+            "columnName": "parseStatus",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "status",
+            "columnName": "status",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "rejectionReason",
+            "columnName": "rejectionReason",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "leaseUntil",
+            "columnName": "leaseUntil",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "alertPostedAt",
+            "columnName": "alertPostedAt",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "acknowledgedAt",
+            "columnName": "acknowledgedAt",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "settledAt",
+            "columnName": "settledAt",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "clientEventId"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_SmsOutbox_bindingKey_fingerprint",
+            "unique": false,
+            "columnNames": [
+              "bindingKey",
+              "fingerprint"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_SmsOutbox_bindingKey_fingerprint` ON `${TABLE_NAME}` (`bindingKey`, `fingerprint`)"
+          },
+          {
+            "name": "index_SmsOutbox_bindingKey_status_captureSeq",
+            "unique": false,
+            "columnNames": [
+              "bindingKey",
+              "status",
+              "captureSeq"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_SmsOutbox_bindingKey_status_captureSeq` ON `${TABLE_NAME}` (`bindingKey`, `status`, `captureSeq`)"
+          }
+        ]
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '34deaad40b5e5d7a8d47085728102b0a')"
+    ]
+  }
+}

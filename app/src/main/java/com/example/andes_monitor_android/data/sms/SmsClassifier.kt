@@ -13,6 +13,34 @@ import java.time.format.ResolverStyle
 import java.time.temporal.ChronoField
 import java.util.Locale
 
+internal fun readSmsCatalog(key: String, config: JSONObject): SmsCatalog? = runCatching {
+    val version = config.getInt("version")
+    val payload = config.getJSONObject("payload")
+    check(version > 0 && config.getInt("schemaVersion") == 1 && payload.getInt("parserVersion") == 1 &&
+        payload.getString("zone") == "America/Lima")
+    val rules = payload.getJSONArray("rules")
+    val prefixes = setOf("security system", "sistema de seguridad")
+    val code = Regex("[A-Z][A-Z0-9_]{0,47}")
+    rules.objects().forEach { rule ->
+        val expression = rule.getString("expression")
+        check(rule.getString("prefix") in prefixes && expression.startsWith("^") && code.matches(rule.getString("code")))
+        Regex(expression)
+    }
+    payload.getJSONArray("senders").objects().forEach { sender ->
+        sender.getString("e164")
+        Instant.parse(sender.getString("validFrom"))
+        if (!sender.isNull("validUntil")) Instant.parse(sender.getString("validUntil"))
+        sender.getJSONArray("areas").objects().forEach { area ->
+            for (field in listOf("id", "name", "code", "kind")) area.getString(field)
+            val aliases = area.getJSONArray("aliases")
+            repeat(aliases.length()) { aliases.getString(it) }
+        }
+    }
+    SmsCatalog(key, version, payload.toString(), Instant.parse(config.getString("publishedAt")).toEpochMilli())
+}.getOrNull()
+
+private fun JSONArray.objects() = (0 until length()).asSequence().map { getJSONObject(it) }
+
 internal data class SmsClassification(val eventType: String, val areaKind: String, val status: String)
 
 internal object SmsClassifier {
@@ -70,5 +98,4 @@ internal object SmsClassifier {
     private fun fold(value: String): String = Normalizer.normalize(value, Normalizer.Form.NFD)
         .replace(marks, "").replace(spaces, " ").trim().lowercase(Locale.ROOT)
 
-    private fun JSONArray.objects() = (0 until length()).asSequence().map { getJSONObject(it) }
 }

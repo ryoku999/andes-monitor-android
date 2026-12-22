@@ -64,10 +64,11 @@ import com.example.andes_monitor_android.data.sms.SmsDatabase
 import com.example.andes_monitor_android.data.sms.SmsSync
 import com.example.andes_monitor_android.data.sms.smsKey
 import java.time.ZoneId
+import java.time.Instant
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-private val localTime = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm", Locale.forLanguageTag("es-PE"))
+internal val localTime = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm", Locale.forLanguageTag("es-PE"))
     .withZone(ZoneId.of("America/Lima"))
 
 @Composable
@@ -77,7 +78,7 @@ fun GatewayScreen(
     onCheck: () -> Unit,
     onForget: () -> Unit,
 ) {
-    var settings by rememberSaveable { mutableStateOf(false) }
+    var page by rememberSaveable { mutableStateOf("inicio") }
     var confirmForget by rememberSaveable { mutableStateOf(false) }
 
     Scaffold(containerColor = MaterialTheme.colorScheme.background) { padding ->
@@ -91,17 +92,29 @@ fun GatewayScreen(
             ) {
                 BrandHeader()
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    PageButton("Inicio", !settings, Modifier.weight(1f)) { settings = false }
-                    PageButton("Configuración", settings, Modifier.weight(1f)) { settings = true }
+                    PageButton("Inicio", page == "inicio", Modifier.weight(1f)) { page = "inicio" }
+                    PageButton("Configuración", page == "ajustes", Modifier.weight(1f)) { page = "ajustes" }
                 }
                 if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                 state.error?.let { StatusMessage(it) }
 
-                if (settings) {
-                    SettingsCard(state, onEnroll, onCheck) { confirmForget = true }
-                } else {
-                    HomeCard(state, onCheck) { settings = true }
-                    state.binding?.let { SmsCard(it) }
+                when (page) {
+                    "ajustes" -> {
+                        SettingsCard(state, onEnroll, onCheck) { confirmForget = true }
+                        if (state.binding != null) NotificationSettings()
+                    }
+                    "eventos" -> {
+                        OutlinedButton(onClick = { page = "inicio" }) { Text("Volver al inicio") }
+                        state.binding?.let { ReceiverEvents(it) }
+                    }
+                    else -> {
+                        HomeCard(state, onCheck) { page = "ajustes" }
+                        state.binding?.let {
+                            SmsCard(it)
+                            NotificationSettings()
+                            Button(onClick = { page = "eventos" }) { Text("Eventos y alertas") }
+                        }
+                    }
                 }
             }
         }
@@ -128,7 +141,9 @@ private fun SmsCard(binding: GatewayBinding) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val dao = remember(context) { SmsDatabase.get(context).sms() }
-    val version by remember(dao, binding) { dao.watchVersion(binding.smsKey) }.collectAsState(null)
+    val catalog by remember(dao, binding) { dao.watchCatalog(binding.smsKey) }.collectAsState(null)
+    val captured by remember(dao, binding) { dao.watchCapture(binding.smsKey) }.collectAsState(null)
+    val confirmed by remember(dao, binding) { dao.watchConfirmation(binding.smsKey) }.collectAsState(null)
     val counts by remember(dao, binding) { dao.watchCounts(binding.smsKey) }.collectAsState(SmsCounts(0, 0, 0))
     val rejection by remember(dao, binding) { dao.watchRejection(binding.smsKey) }.collectAsState(null)
     val permission = Manifest.permission.RECEIVE_SMS
@@ -149,7 +164,10 @@ private fun SmsCard(binding: GatewayBinding) {
     MonitorCard {
         Text("Recepción de SMS", style = MaterialTheme.typography.titleLarge)
         Text(if (granted) "Permiso SMS activo" else "Concede el permiso para recibir SMS de los remitentes publicados.")
-        Text(version?.let { "Configuración publicada v$it" } ?: "Configuración pendiente. Publícala en la web y sincroniza.")
+        Text(catalog?.let { "Configuración publicada v${it.version}" } ?: "Configuración pendiente. Publícala en la web y sincroniza.")
+        catalog?.publishedAt?.let { Text("Publicada el ${localTime.format(Instant.ofEpochMilli(it))}") }
+        captured?.let { Text("Última captura ${localTime.format(Instant.ofEpochMilli(it))}") }
+        confirmed?.let { Text("Último envío confirmado ${localTime.format(Instant.ofEpochMilli(it))}") }
         Text("Pendientes: ${counts.pending} · Enviados: ${counts.synced} · Rechazados: ${counts.rejected}")
         rejection?.let { code ->
             val reason = when (code) {
@@ -260,7 +278,7 @@ private fun SettingsCard(state: GatewayUiState, onEnroll: (String, String) -> Un
 }
 
 @Composable
-private fun MonitorCard(content: @Composable () -> Unit) {
+internal fun MonitorCard(content: @Composable () -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(22.dp),
